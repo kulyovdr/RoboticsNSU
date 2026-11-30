@@ -65,8 +65,6 @@ class PatrolNode(Node):
             self.pose, self.linear_speed, self.turn_rate))
 
     def validate(self, updates):
-        # [PR04 defect] проверка временно отключена
-        return SetParametersResult(successful=True)
         proposed = {p.name: p.value for p in updates}
         ok, reason = validate_values(
             proposed.get('publish_hz', self.publish_hz),
