@@ -1,10 +1,10 @@
-name: PR03 — нода patrol и evidence
+name: PR04 — нода patrol и evidence
 
 on: [push, pull_request]
 
 jobs:
-  pr03-build:
-    name: PR03 — сборка и тесты patrol
+  pr04-build:
+    name: PR04 — сборка и тесты patrol
     runs-on: ubuntu-latest
     container:
       image: ros:lyrical
@@ -20,7 +20,7 @@ jobs:
       - name: Установить недостающие ROS-пакеты
         shell: bash
         run: apt-get update -qq && apt-get install -y -qq ros-lyrical-turtlesim-msgs
-      - name: Собрать PR03
+      - name: Собрать PR04
         shell: bash
         run: |
           set -o pipefail
@@ -37,6 +37,6 @@ jobs:
           printf '%s  %s\n' "$COURSE_KIT_SHA256" /tmp/course-kit.tar.gz | sha256sum -c -
           mkdir -p .course-kit
           tar -xzf /tmp/course-kit.tar.gz -C .course-kit
-      - name: Проверить комплектность evidence PR03
+      - name: Проверить комплектность evidence PR04
         shell: bash
-        run: python3 .course-kit/v1/tools/check_practice.py PR03 --submission .
+        run: python3 .course-kit/v1/tools/check_practice.py PR04 --submission .
