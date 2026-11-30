@@ -1,0 +1,34 @@
+============================= test session starts ==============================
+platform linux -- Python 3.14.4, pytest-9.0.2, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/danil/robotics_ws/src/patrol
+plugins: ament_copyright-0.20.6, ament_mypy-0.20.6, launch_testing-3.9.8, launch_testing_ros-0.29.9, ament_lint-0.20.6, ament_xmllint-0.20.6, ament_pep257-0.20.6, ament_flake8-0.20.6, cov-5.0.0, typeguard-4.4.4, colcon-core-0.21.3
+collecting ... collected 25 items
+
+src/patrol/test/test_copyright.py::test_copyright SKIPPED (No copyri...) [  4%]
+src/patrol/test/test_flake8.py::test_flake8 PASSED                       [  8%]
+src/patrol/test/test_mypy.py::test_mypy PASSED                           [ 12%]
+src/patrol/test/test_patrol.py::test_no_pose_yields_zero_cmd PASSED      [ 16%]
+src/patrol/test/test_patrol.py::test_pose_yields_patrol_cmd PASSED       [ 20%]
+src/patrol/test/test_patrol.py::test_choose_cmd_uses_parameters PASSED   [ 24%]
+src/patrol/test/test_patrol.py::test_defaults_accepted PASSED            [ 28%]
+src/patrol/test/test_patrol.py::test_range_bounds_accepted PASSED        [ 32%]
+src/patrol/test/test_patrol.py::test_hz_change_10_to_5_valid PASSED      [ 36%]
+src/patrol/test/test_patrol.py::test_hz_zero_invalid PASSED              [ 40%]
+src/patrol/test/test_patrol.py::test_hz_negative_invalid PASSED          [ 44%]
+src/patrol/test/test_patrol.py::test_hz_above_max_invalid PASSED         [ 48%]
+src/patrol/test/test_patrol.py::test_nan_invalid PASSED                  [ 52%]
+src/patrol/test/test_patrol.py::test_infinity_invalid PASSED             [ 56%]
+src/patrol/test/test_patrol.py::test_non_numeric_invalid PASSED          [ 60%]
+src/patrol/test/test_patrol.py::test_timer_period_matches_default_hz PASSED [ 64%]
+src/patrol/test/test_patrol.py::test_valid_hz_change_recreates_timer PASSED [ 68%]
+src/patrol/test/test_patrol.py::test_zero_hz_rejected_state_preserved PASSED [ 72%]
+src/patrol/test/test_patrol.py::test_negative_hz_rejected_state_preserved PASSED [ 76%]
+src/patrol/test/test_patrol.py::test_nan_hz_rejected_state_preserved PASSED [ 80%]
+src/patrol/test/test_patrol.py::test_invalid_param_rejects_whole_request PASSED [ 84%]
+src/patrol/test/test_patrol.py::test_timer_callback_publishes_parametrized_cmd PASSED [ 88%]
+src/patrol/test/test_patrol.py::test_timer_callback_zero_cmd_without_pose PASSED [ 92%]
+src/patrol/test/test_pep257.py::test_pep257 PASSED                       [ 96%]
+src/patrol/test/test_xmllint.py::test_xmllint PASSED                     [100%]
+
+======================== 24 passed, 1 skipped in 30.43s ========================
