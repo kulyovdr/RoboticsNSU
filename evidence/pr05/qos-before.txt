@@ -1,0 +1,3 @@
+[WARN] [1797839715.511955587] [_ros2cli_10857]: New publisher discovered on topic '/robot_a/sensor_pose', offering incompatible QoS. No messages will be received from it. Last incompatible policy: RELIABILITY
+!rclpy.ok()
+echo_exit=124

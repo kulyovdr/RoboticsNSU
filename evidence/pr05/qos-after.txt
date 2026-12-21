@@ -1,0 +1,28 @@
+x: 7.019707679748535
+y: 6.443276882171631
+theta: 1.089614748954773
+linear_velocity: 0.5
+angular_velocity: 0.30000001192092896
+---
+live_echo_exit=0
+x: 6.458315849304199
+y: 5.8199591636657715
+theta: 0.580829381942749
+linear_velocity: 0.5
+angular_velocity: 0.30000001192092896
+---
+replay_echo_exit=0
+
+Files:             0_bag_2026_12_21-14_55_57.mcap
+Bag size:          31.0 KiB
+Storage id:        mcap
+ROS Distro:        lyrical
+Duration:          6.048478986s
+Start:             Dec 21 2026 14:55:57.782895025 (1797839757.782895025)
+End:               Dec 21 2026 14:56:03.831374011 (1797839763.831374011)
+Messages:          379
+Topic information: Topic: /robot_a/sensor_pose | Type: turtlesim_msgs/msg/Pose | Count: 379 | Serialization Format: cdr
+Services:          0
+Service information:
+Actions:           0
+Action information:
