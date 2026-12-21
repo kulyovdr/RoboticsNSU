@@ -1,156 +1,110 @@
-# Robotics workspace — PR05
+# Рабочая область ROS 2 — ПР06
 
-Практическая работа PR05: запуск системы через ROS 2 launch, namespace,
-переназначение топиков, QoS reliability и запись/повтор потока через rosbag2
-в формате MCAP. Проверяется несовместимость подписчика `reliable` с
-издателем `best_effort`, её исправление и доставка сообщения при replay.
-Окружение: ROS 2 Lyrical, тип позы `turtlesim_msgs/msg/Pose`.
-
-## Требования
-
-- ROS 2 Lyrical с `rclpy`, `geometry_msgs`, `rcl_interfaces`, `turtlesim_msgs`,
-  `turtlesim`, `launch`, `launch_ros`, `ros2bag`, `colcon`;
-- workspace собран из корня репозитория `/home/danil/robotics_ws`;
-- turtlesim запускается отдельно и остаётся глобальным узлом `/turtlesim`.
+ПР06 посвящена параметризованной модели робота с рулевым управлением Аккермана
+в URDF/Xacro. Узел `robot_state_publisher` публикует дерево систем координат,
+RViz показывает модель, а отдельная проверка демонстрирует QoS топика
+`/tf_static`. Размеры взяты из `.course-kit/v1/models/course_ackermann/model.sdf`.
+Единицы измерения — метры и килограммы, оси соответствуют REP-103: X вперёд,
+Y влево, Z вверх.
 
 ## Сборка
 
 ```bash
 source /opt/ros/lyrical/setup.bash
 cd /home/danil/robotics_ws
-colcon build --symlink-install
+colcon build --symlink-install --packages-select course_description
 source install/setup.bash
-ros2 launch course_bringup patrol.launch.py --show-args
+xacro src/course_description/urdf/vehicle.urdf.xacro > /tmp/vehicle.urdf
+check_urdf /tmp/vehicle.urdf
 ```
 
-Launch принимает аргументы `namespace`, `record`, `bag_dir` и
-`subscriber_reliability`. Узлы `patrol`, `pose_relay` и `pose_subscriber`
-работают в namespace `/robot_a`. Относительный выход patrol `cmd_vel`
-переназначается на глобальный `/turtle1/cmd_vel`.
+Переменные Xacro `wheel_base`, `wheel_track` и `wheel_radius` задают базу,
+колею и радиус колёс. Визуальное описание (`visual`) и описание столкновений
+(`collision`) корпуса и колёс заданы отдельно. Камера, лидар и IMU имеют
+фиксированные дочерние системы координат относительно `base_link`.
+`camera_optical_frame` задаёт стандартную оптическую ориентацию камеры.
 
-## Запуск и проверка QoS
-
-Во всех терминалах подключите окружение:
+## Запуск модели
 
 ```bash
 source /opt/ros/lyrical/setup.bash
 cd /home/danil/robotics_ws
 source install/setup.bash
+ros2 launch course_description display.launch.py
 ```
 
-Терминал A — turtlesim:
+Файл запуска включает `robot_state_publisher` с развёрнутым Xacro и RViz, где
+неподвижная система отсчёта задана как `base_link`. При первом старте RViz
+может сообщить, что ещё не создан пользовательский файл
+`~/.rviz2/persistent_settings`; его отсутствие не мешает загрузке модели.
+Сообщение RViz о недоступном стереорежиме носит информационный характер и не
+означает ошибку загрузки модели.
+
+Проверки дерева:
 
 ```bash
-ros2 run turtlesim turtlesim_node
+ros2 run tf2_ros tf2_echo base_link lidar_link
+ros2 run tf2_tools view_frames --wait-time 1.0 --output /tmp/pr06_frames
 ```
 
-Терминал B — сначала воспроизведение несовместимости: издатель `pose_relay`
-предлагает `best_effort`, а подписчик запрашивает `reliable`.
+Для подвижных колёс нужен источник `joint_states`. Пример публикует актуальную
+временную метку, чтобы `robot_state_publisher` сформировал динамический `/tf`:
 
 ```bash
-ros2 launch course_bringup patrol.launch.py \
-  namespace:=robot_a subscriber_reliability:=reliable record:=false
+ros2 topic pub -r 10 /joint_states sensor_msgs/msg/JointState \
+  "{header: auto, name: [front_left_wheel_joint], position: [0.0]}"
 ```
 
-Терминал C — видимость и QoS топика, затем ожидаемый timeout надёжного echo:
+Остановите издатель через `Ctrl+C`, когда проверка завершена. Без `joint_states`
+системы координат колёс не появятся в динамическом `/tf`; фиксированные системы
+координат датчиков доступны сразу через `/tf_static`.
+
+## Проверка QoS
+
+Пока работает `display.launch.py`, сохраните профиль издателя и результат двух
+подписок, запущенных после публикации фиксированных преобразований:
 
 ```bash
-ros2 node list
-ros2 topic list
-ros2 topic info /robot_a/sensor_pose --verbose
-mkdir -p evidence/pr05
-timeout 3s ros2 topic echo /robot_a/sensor_pose \
-  --qos-reliability reliable --once \
-  > evidence/pr05/qos-before.txt 2>&1
+mkdir -p evidence/pr06
+{
+  echo '## Сведения о топике /tf_static'
+  ros2 topic info /tf_static --verbose
+  echo '## Поздняя подписка transient_local'
+  timeout 4 ros2 topic echo /tf_static --once \
+    --qos-durability transient_local --qos-reliability reliable
+  echo "transient_local exit=$?"
+  echo '## Поздняя подписка volatile'
+  timeout 4 ros2 topic echo /tf_static --once \
+    --qos-durability volatile --qos-reliability reliable
+  echo "volatile exit=$?"
+} > evidence/pr06/tf-qos.txt 2>&1
 ```
 
-Таймаут здесь ожидаем. В `qos-before.txt` должна быть диагностика
-несовместимости политики `RELIABILITY`.
+Ожидается издатель `/tf_static` с `RELIABLE` и `TRANSIENT_LOCAL`: поздний
+подписчик `transient_local` получает сохранённые преобразования (код 0), а
+`volatile` — нет (код 124). `/tf` предназначен для меняющихся преобразований и
+использует `VOLATILE`; новый подписчик получает только следующие сообщения.
 
-Остановите launch в терминале B через `Ctrl+C`, затем запустите исправленный
-вариант:
+## Проверка ошибки родителя
+
+Ожидаемая связь `lidar_joint` — `base_link` → `lidar_link` со смещением
+`(0.28, 0, 0.38)`. Для воспроизведения ошибки временно замените родителя
+`lidar_joint` на `camera_link`, сохранив смещение. URDF останется синтаксически
+допустимым, но `tf2_echo base_link lidar_link` покажет `(0.56, 0, 0.76)`, а
+структурный тест завершится ошибкой. Верните `base_link`; тест и ожидаемое
+смещение должны восстановиться. Инструкция курса требует показывать дефект в
+отдельной ветке или коммите. В проверке до первого коммита изменение временно
+вносилось и затем отменялось; отдельная ветка или коммит не создавались.
+
+## Тесты и подтверждения
 
 ```bash
-ros2 launch course_bringup patrol.launch.py \
-  namespace:=robot_a subscriber_reliability:=best_effort record:=false
-```
-
-В терминале C теперь должно прийти сообщение:
-
-```bash
-timeout 5s ros2 topic echo /robot_a/sensor_pose \
-  --qos-reliability best_effort --once \
-  > evidence/pr05/qos-after.txt 2>&1
-```
-
-## Запись MCAP и replay
-
-Остановите launch без записи. Запустите систему вместе с recorder:
-
-```bash
-ros2 launch course_bringup patrol.launch.py \
-  namespace:=robot_a subscriber_reliability:=best_effort \
-  record:=true bag_dir:=evidence/pr05/bag
-```
-
-Подождите несколько секунд и остановите launch через `Ctrl+C`, чтобы recorder
-закрыл bag. Проверьте запись и сохраните её metadata:
-
-```bash
-ros2 bag info evidence/pr05/bag
-ros2 bag info evidence/pr05/bag >> evidence/pr05/qos-after.txt 2>&1
-cp evidence/pr05/bag/metadata.yaml evidence/pr05/bag-metadata.yaml
-```
-
-Ожидается один поток `/robot_a/sensor_pose`. Для replay сначала остановите
-launch, чтобы живой relay не публиковал сообщения в тот же топик. В одном
-терминале запустите:
-
-```bash
-ros2 bag play evidence/pr05/bag \
-  --qos-profile-overrides-path config/qos-overrides.yaml
-```
-
-Пока bag проигрывается, в другом терминале проверьте сообщение и добавьте его
-в evidence:
-
-```bash
-timeout 5s ros2 topic echo /robot_a/sensor_pose \
-  --qos-reliability best_effort --once \
-  >> evidence/pr05/qos-after.txt 2>&1
-```
-
-Override `config/qos-overrides.yaml`:
-
-```yaml
-/robot_a/sensor_pose:
-  reliability: best_effort
-  history: keep_last
-  depth: 10
-```
-
-## QoS и узлы
-
-`pose_relay` читает глобальный `/turtle1/pose` и публикует относительный
-`sensor_pose` с reliability `best_effort`. В namespace `robot_a` его полное
-имя — `/robot_a/sensor_pose`. `pose_subscriber` также использует относительное
-имя и получает reliability из аргумента `subscriber_reliability`.
-
-Топик может отображаться в `ros2 topic list`, даже если совместимой доставки
-нет. Политики QoS должны согласоваться: издатель `best_effort` не обслуживает
-подписчика, который требует `reliable`. После переключения подписчика на
-`best_effort` сообщение приходит как в живой системе, так и при replay с
-override.
-
-## Тесты и evidence
-
-```bash
-colcon test
+colcon test --packages-select course_description
 colcon test-result --verbose
-python3 .course-kit/v1/tools/check_practice.py PR05 --submission .
+python3 .course-kit/v1/tools/check_practice.py PR06 --submission .
 ```
 
-`evidence/pr05/` содержит `qos-before.txt`, `qos-after.txt`,
-`bag-metadata.yaml` и `report.json`. В отчёте поле `commit` должно указывать
-на уже созданный коммит реализации; поэтому реализация и финальный отчёт
-фиксируются отдельными коммитами. Также требуется запись PR05 в `AI_USAGE.md`.
+В `evidence/pr06/` находятся `frames.md`, `model-check.txt`, `tf-qos.txt` и
+`report.json`. Остальные каталоги `evidence/` сохранены. Для окончательной
+автопроверки в поле `commit` отчёта после первого коммита реализации нужно
+указать его полный SHA.
