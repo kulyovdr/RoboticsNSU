@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "practice_id": "PR06",
+  "commit": "da719614c017769fb583f28e48478a9abca7f13c",
+  "course_kit": {
+    "version": "v1-w10",
+    "archive_sha256": "6eda53e1c566f7f0a7e09d7afe1e5a6f3b98397175a7e57dede9a84c6d14d0fe"
+  },
+  "commands": [
+    "colcon build --symlink-install --packages-select course_description",
+    "xacro src/course_description/urdf/vehicle.urdf.xacro > /tmp/vehicle.urdf",
+    "check_urdf /tmp/vehicle.urdf",
+    "ros2 launch course_description display.launch.py",
+    "ros2 run tf2_ros tf2_echo base_link lidar_link",
+    "ros2 run tf2_tools view_frames --wait-time 1.0 --output /tmp/pr06_frames",
+    "ros2 topic info /tf_static --verbose",
+    "timeout 4s ros2 topic echo /tf_static --once --qos-durability transient_local --qos-reliability reliable",
+    "timeout 4s ros2 topic echo /tf_static --once --qos-durability volatile --qos-reliability reliable",
+    "colcon test --packages-select course_description",
+    "colcon test-result --verbose",
+    "python3 .course-kit/v1/tools/check_practice.py PR06 --submission ."
+  ],
+  "tests": [
+    {
+      "name": "Разворачивание xacro и check_urdf: корректная модель с корнем base_link",
+      "status": "passed"
+    },
+    {
+      "name": "colcon test --packages-select course_description: после восстановления родителя все тесты проходят",
+      "status": "passed"
+    },
+    {
+      "name": "Запуск robot_state_publisher и RViz; фиксированные преобразования датчиков доступны",
+      "status": "passed"
+    },
+    {
+      "name": "tf2_echo base_link lidar_link: ожидаемое смещение 0.28, 0, 0.38",
+      "status": "passed"
+    },
+    {
+      "name": "Временная ошибка родителя лидара: структурный тест падает, смещение tf2 меняется на 0.56, 0, 0.76",
+      "status": "passed"
+    },
+    {
+      "name": "QoS /tf_static: поздний transient_local подписчик получает данные (код 0), volatile завершается по таймауту (код 124)",
+      "status": "passed"
+    }
+  ],
+  "defect": {
+    "reproducer": "Временно заменить родителя lidar_joint с base_link на camera_link, сохранив смещение 0.28, 0, 0.38. check_urdf принимает дерево, но тест родителя завершается ошибкой, а tf2_echo показывает положение лидара 0.56, 0, 0.76 относительно base_link.",
+    "root_cause": "Преобразование крепления лидара становится дочерним относительно camera_link, поэтому смещение камеры складывается со смещением лидара. Одна лишь синтаксическая корректность XML не обнаруживает такую геометрическую ошибку.",
+    "proof_after": "После возврата base_link в качестве родителя lidar_joint структурный тест проходит, а tf2_echo показывает 0.28, 0, 0.38. Временный дефект был воспроизведён и отменён."
+  },
+  "claims": {
+    "public_tests_passed": true,
+    "defect_reproduced": true,
+    "defect_fixed": true
+  },
+  "time": {
+    "contact_academic_hours": 2,
+    "self_study_hours": 2
+  },
+  "ai_used": true
+}

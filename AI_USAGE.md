@@ -1,8 +1,8 @@
-## PR05
+## ПР06
 
 - Использован ИИ: да.
-- Модель и версия: OpenAI gpt-6-luna через Kilo Code.
-- Среда или интерфейс агента: расширение Kilo Code в VS Code.
-- Затронутые компоненты: пакет course_bringup, ноды pose_relay и pose_subscriber, QoS override, evidence/pr05, README.md.
-- Характер помощи: реализация и проверка launch/QoS/rosbag2, подготовка evidence, редактирование файлов.
-- Как результат был проверен независимо: colcon test и CLI-проверки ROS 2; check_practice.py PR05 запущен после фиксации SHA реализации.
+- Модель: OpenAI gpt-6-luna через Kilo Code.
+- Среда: расширение Kilo Code в VS Code.
+- Изменённые компоненты: пакет course_description, модель Xacro/URDF, запуск robot_state_publisher и RViz, тесты, evidence/pr06.
+- Характер помощи: разбор задания, реализация модели и тестов, проверка tf2 и QoS, подготовка подтверждений и документации.
+- Независимая проверка результата: разворачивание Xacro, check_urdf, colcon test, запуск robot_state_publisher и RViz, tf2_echo, view_frames, проверка QoS топиков.
