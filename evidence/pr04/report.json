@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "practice_id": "PR04",
+  "commit": "8d714f0238d091da9c69e4d0cc47da69c7989acd",
+  "course_kit": {
+    "version": "v1-w10",
+    "archive_sha256": "7a91d388d7bd3def7e058c8da48c32ff27ea6f14dc880a2da169c4102d456874"
+  },
+  "commands": [
+    "colcon build --symlink-install --packages-select patrol",
+    "source install/setup.bash",
+    "export ROS_DOMAIN_ID=128",
+    "python3 -m pytest src/patrol/test",
+    "env -u GTK_PATH -u GTK_MODULES -u GIO_MODULE_DIR -u GDK_PIXBUF_MODULEDIR -u GDK_PIXBUF_MODULE_FILE -u GTK_IM_MODULE_FILE QT_QPA_PLATFORM=xcb ros2 run turtlesim turtlesim_node",
+    "ros2 run patrol patrol --ros-args -r cmd_vel:=/turtle1/cmd_vel",
+    "ros2 param list /patrol",
+    "ros2 param get /patrol publish_hz",
+    "timeout 6 ros2 topic hz /turtle1/cmd_vel",
+    "ros2 param set /patrol publish_hz 0.0",
+    "ros2 node list --no-daemon --spin-time 2",
+    "ros2 param set /patrol publish_hz 5.0",
+    "ros2 param set /patrol turn_rate -2.0",
+    "ros2 param get /patrol turn_rate",
+    "ros2 action list -t",
+    "ros2 interface show turtlesim_msgs/action/RotateAbsolute",
+    "ros2 action send_goal /turtle1/rotate_absolute turtlesim_msgs/action/RotateAbsolute \"{theta: 2.0}\"",
+    "ros2 topic echo /turtle1/pose --once",
+    "python3 .course-kit/v1/tools/check_practice.py PR04 --submission ."
+  ],
+  "tests": [
+    {
+      "name": "сборка пакета patrol (colcon build Finished)",
+      "status": "passed"
+    },
+    {
+      "name": "чистая функция choose_cmd: поза=None -> нулевой Twist; команда равна переданным параметрам (pytest, tests.txt)",
+      "status": "passed"
+    },
+    {
+      "name": "чистая функция valid_param: 10->5 Гц допустимо; 0, отрицательные, >30; NaN, inf, строка, None, список, bool — отклонены; границы диапазонов включительно (pytest, tests.txt)",
+      "status": "passed"
+    },
+    {
+      "name": "нода: принятый publish_hz 5.0 пересоздаёт таймер (период 0.2 с), активных таймеров ровно один (pytest)",
+      "status": "passed"
+    },
+    {
+      "name": "нода: 0.0, -1.0, NaN отклонены с reason; publish_hz и период таймера прежние; атомарный запрос с одним неверным значением отклонён целиком (pytest)",
+      "status": "passed"
+    },
+    {
+      "name": "линты пакета: flake8, mypy, pep257, xmllint (tests.txt: 24 passed, 1 skipped)",
+      "status": "passed"
+    },
+    {
+      "name": "база: publish_hz=10.0, ros2 topic hz /turtle1/cmd_vel = 10.011 Гц",
+      "status": "passed"
+    },
+    {
+      "name": "дефект (коммит 264af82, проверка отключена): ros2 param set /patrol publish_hz 0.0 — ZeroDivisionError в apply, процесс 'exited with failure 1', /patrol исчез из node list, /turtle1/cmd_vel без издателя (parameters.md, раздел 2)",
+      "status": "passed"
+    },
+    {
+      "name": "исправление (коммит 8d714f0238d091da9c69e4d0cc47da69c7989acd): тот же ros2 param set /patrol publish_hz 0.0 — 'Setting parameter failed: publish_hz must be finite and in [1.0, 30.0]', param get = 10.0, обе ноды живы, hz остался ~10",
+      "status": "passed"
+    },
+    {
+      "name": "смена 10->5 Гц: 'Set parameter successful', ros2 topic hz = 5.003 Гц, период 0.200 с",
+      "status": "passed"
+    },
+    {
+      "name": "отрицательное значение: ros2 param set /patrol turn_rate -2.0 — отказ, значение 0.3 сохранено",
+      "status": "passed"
+    },
+    {
+      "name": "действия: ros2 action list -t -> только /turtle1/rotate_absolute [turtlesim_msgs/action/RotateAbsolute] (/clear в Lyrical удалён, ros2 interface list | grep -ci clear = 0); goal theta:=2.0 принят, result delta=0.0, статус ABORTED — отмена конкурирующим cmd_vel",
+      "status": "passed"
+    }
+  ],
+  "defect": {
+    "reproducer": "В коммите 264af82 проверка в callback add_on_set_parameters_callback заменена на unconditional successful=True. При запущенных turtlesim и patrol (ROS_DOMAIN_ID=128) ros2 param set /patrol publish_hz 0.0 приводит к ZeroDivisionError: division by zero в post-set колбэке apply (выражение 1.0 / self.publish_hz), процесс ноды завершается 'Process exited with failure 1', CLI не получает ответа (!rclpy.ok()). После: ros2 node list — только /turtlesim, ros2 topic hz /turtle1/cmd_vel — 'does not appear to be published yet'. Воспроизводится повторением тех же команд на том же коммите.",
+    "root_cause": "Без валидации publish_hz=0.0 проходит валидационный хук, значение сохраняется, и пост-хук пересоздания таймера вычисляет период 1/0.0. Исключение из пользовательского колбэка пробрасывается через rclpy.parameter_service -> executors -> rclpy.spin и убивает весь процесс ноды; рабочий таймер при этом уже отменён (timer.cancel() выполняется до вычисления периода), так что активное состояние — поток команд — разрушено безвозвратно. Причина: вход проверен после изменения состояния вместо проверки до него.",
+    "proof_after": "Коммит 8d714f0238d091da9c69e4d0cc47da69c7989acd возвращает валидацию (validate_values + SetParametersResult(successful=False, reason=...)) до любых изменений состояния. Тот же ros2 param set /patrol publish_hz 0.0: 'Setting parameter failed: publish_hz must be finite and in [1.0, 30.0]'; ros2 param get /patrol publish_hz = 10.0 (старое значение); ros2 node list — /patrol и /turtlesim живы; ros2 topic hz = 10.004 Гц (поток не изменился). Допустимое значение меняет поток: ros2 param set /patrol publish_hz 5.0 -> successful, ros2 topic hz = 5.003 Гц (период 0.200 с)."
+  },
+  "claims": {
+    "public_tests_passed": true,
+    "defect_reproduced": true,
+    "defect_fixed": true
+  },
+  "time": {
+    "contact_academic_hours": 2,
+    "self_study_hours": 2
+  },
+  "ai_used": true
+}

@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "practice_id": "PR05",
+  "commit": "aee6a3ec594590321c7ddf687ad432d9a5caf74f",
+  "course_kit": {
+    "version": "v1-w10",
+    "archive_sha256": "6eda53e1c566f7f0a7e09d7afe1e5a6f3b98397175a7e57dede9a84c6d14d0fe"
+  },
+  "commands": [
+    "colcon build --symlink-install",
+    "ros2 launch course_bringup patrol.launch.py --show-args",
+    "ros2 launch course_bringup patrol.launch.py namespace:=robot_a subscriber_reliability:=reliable record:=false",
+    "timeout 3s ros2 topic echo /robot_a/sensor_pose --qos-reliability reliable --once",
+    "ros2 launch course_bringup patrol.launch.py namespace:=robot_a subscriber_reliability:=best_effort record:=false",
+    "timeout 5s ros2 topic echo /robot_a/sensor_pose --qos-reliability best_effort --once",
+    "ros2 launch course_bringup patrol.launch.py namespace:=robot_a subscriber_reliability:=best_effort record:=true bag_dir:=evidence/pr05/bag",
+    "ros2 bag play evidence/pr05/bag --qos-profile-overrides-path config/qos-overrides.yaml",
+    "timeout 5s ros2 topic echo /robot_a/sensor_pose --qos-reliability best_effort --once",
+    "ros2 bag info evidence/pr05/bag",
+    "colcon test",
+    "colcon test-result --verbose"
+  ],
+  "tests": [
+    {
+      "name": "colcon build --symlink-install: patrol, turtle_bringup и course_bringup собраны",
+      "status": "passed"
+    },
+    {
+      "name": "colcon test: 35 tests, 0 errors, 0 failures, 3 skipped",
+      "status": "passed"
+    },
+    {
+      "name": "launch --show-args: namespace, record, bag_dir и subscriber_reliability объявлены",
+      "status": "passed"
+    },
+    {
+      "name": "QoS mismatch: reliable echo завершился timeout=124; ROS сообщил incompatible RELIABILITY",
+      "status": "passed"
+    },
+    {
+      "name": "живой поток: best_effort echo получил turtlesim_msgs/msg/Pose, exit=0",
+      "status": "passed"
+    },
+    {
+      "name": "MCAP: один topic /robot_a/sensor_pose, 379 сообщений",
+      "status": "passed"
+    },
+    {
+      "name": "replay с QoS override: best_effort echo получил сообщение, exit=0",
+      "status": "passed"
+    }
+  ],
+  "defect": {
+    "reproducer": "Запустить launch с subscriber_reliability:=reliable и выполнить timeout 3s ros2 topic echo /robot_a/sensor_pose --qos-reliability reliable --once. Команда завершается по timeout (124); qos-before.txt содержит предупреждение о несовместимой RELIABILITY.",
+    "root_cause": "pose_relay публикует sensor_pose с best_effort, тогда как reliable подписчик требует reliable. Издатель best_effort не удовлетворяет этому запросу, поэтому топик виден, но сообщения такому подписчику не доставляются.",
+    "proof_after": "После запуска с subscriber_reliability:=best_effort живой echo завершился с кодом 0. Тот же профиль получил сообщение из evidence/pr05/bag при ros2 bag play с config/qos-overrides.yaml; bag содержит 379 сообщений единственного топика /robot_a/sensor_pose."
+  },
+  "claims": {
+    "public_tests_passed": true,
+    "defect_reproduced": true,
+    "defect_fixed": true,
+    "replay_verified": true
+  },
+  "time": {
+    "contact_academic_hours": 2,
+    "self_study_hours": 2
+  },
+  "ai_used": true
+}
