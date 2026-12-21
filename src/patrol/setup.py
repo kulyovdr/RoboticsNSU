@@ -25,7 +25,9 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'patrol = patrol.patrol:main'
+            'patrol = patrol.patrol:main',
+            'pose_relay = patrol.pose_relay:relay_main',
+            'pose_subscriber = patrol.pose_relay:subscriber_main',
         ],
     },
 )
